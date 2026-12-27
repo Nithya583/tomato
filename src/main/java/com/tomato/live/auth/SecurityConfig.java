@@ -46,8 +46,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                         // Eval controller is only registered when tomato.eval.enabled=true.
                         .requestMatchers(HttpMethod.POST, "/api/eval/actors").permitAll()
-                        // Health checks & OpenAPI documentation
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        // Health checks (including readiness/liveness probe groups) & OpenAPI documentation
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/docs", "/docs/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         // Admin routes
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
