@@ -2,15 +2,24 @@ services:
   - type: web
     name: tomato-live-api
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: 8080
-      - key: DB_URL
+      - key: DB_HOST
         fromDatabase:
           name: tomato-live-db
-          property: connectionString
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: tomato-live-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: tomato-live-db
+          property: database
       - key: DB_USERNAME
         fromDatabase:
           name: tomato-live-db
