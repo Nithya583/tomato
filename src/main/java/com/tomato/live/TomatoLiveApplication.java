@@ -1,5 +1,6 @@
 package com.tomato.live;
 
+import com.tomato.live.common.config.DatabaseStartupDiagnostics;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -11,6 +12,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class TomatoLiveApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(TomatoLiveApplication.class, args);
+        SpringApplication app = new SpringApplication(TomatoLiveApplication.class);
+        app.addListeners(new DatabaseStartupDiagnostics());
+        app.run(args);
     }
 }
