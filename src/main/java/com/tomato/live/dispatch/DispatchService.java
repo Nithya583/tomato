@@ -121,12 +121,21 @@ public class DispatchService {
             return new DispatchResult(DispatchOutcome.MAX_ROUNDS_REACHED, null, null);
         }
 
+        // A pending offer holds one slot, so one rider is not offered more orders than they can take.
+        Set<UUID> fullyBooked = new HashSet<>(offerRepository.findFullyBookedRiderIds());
         Set<UUID> excluded = new HashSet<>(offerRepository.findExcludedRiderIdsForOrderRound(orderId, attemptNumber));
+        boolean someAlreadyTried = !excluded.isEmpty();
+        excluded.addAll(fullyBooked);
         double restLat = order.getRestaurant().getLat();
         double restLng = order.getRestaurant().getLng();
         double radiusKm = properties.getDispatch().getSearchRadiusKm();
 
         List<NearbyRider> candidates = riderService.findNearestEligibleRiders(restLat, restLng, radiusKm, 1, excluded);
+        // Everyone nearby was already tried in this round: start the next round.
+        if (candidates.isEmpty() && someAlreadyTried && attemptNumber < properties.getDispatch().getMaxOfferRounds()) {
+            attemptNumber++;
+            candidates = riderService.findNearestEligibleRiders(restLat, restLng, radiusKm, 1, fullyBooked);
+        }
         if (candidates.isEmpty()) {
             // If riders in this round were exhausted and we have rounds left, leave ready for next round.
             log.info("No eligible rider currently found for order {} (attempt={}, excluded={})",

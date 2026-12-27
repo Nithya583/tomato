@@ -27,8 +27,13 @@ public final class EvalDtos {
             @Min(1) @Max(100) int restaurants,
             @Min(1) @Max(500) int customers,
             @NotNull @Valid Coordinates near,
-            @JsonProperty("rider_capacity") @Min(1) @Max(20) int riderCapacity
+            @JsonProperty("rider_capacity") @Min(1) @Max(20) Integer riderCapacity
     ) {
+        public EvalActorsRequest {
+            if (riderCapacity == null) {
+                riderCapacity = 2;
+            }
+        }
     }
 
     public record RiderActor(

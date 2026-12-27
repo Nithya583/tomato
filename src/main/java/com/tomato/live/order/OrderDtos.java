@@ -87,6 +87,12 @@ public final class OrderDtos {
             Instant updatedAt,
             List<OrderStatusHistoryResponse> history
     ) {
+        /** Same value as totalAmountCents, under the name the test hook expects. */
+        @com.fasterxml.jackson.annotation.JsonProperty("total")
+        public long total() {
+            return totalAmountCents;
+        }
+
         public static OrderResponse from(Order order, List<OrderStatusHistoryResponse> history) {
             return new OrderResponse(
                     order.getId(),

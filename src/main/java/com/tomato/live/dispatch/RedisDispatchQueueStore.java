@@ -131,6 +131,7 @@ public class RedisDispatchQueueStore implements DispatchQueueStore {
     @Override
     public void ack(String recordId) {
         redisTemplate.opsForStream().acknowledge(streamKey, consumerGroup, recordId);
+        redisTemplate.opsForStream().delete(streamKey, recordId); // keep the stream from growing forever
     }
 
     @Override

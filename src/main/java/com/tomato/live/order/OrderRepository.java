@@ -34,5 +34,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     List<Order> findByAssignedRiderIdAndStatusIn(UUID riderId, List<OrderStatus> statuses);
 
+    /** Saves the ETA without bumping the order version, so tracking never clashes with real updates. */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE Order o SET o.etaSeconds = :etaSeconds WHERE o.id = :orderId")
+    int updateEtaSeconds(@Param("orderId") UUID orderId, @Param("etaSeconds") Integer etaSeconds);
+
     long countByStatus(OrderStatus status);
 }

@@ -65,8 +65,11 @@ public class RiderService {
         ensureRiderAccess(rider, actor);
 
         Instant now = Instant.now();
-        rider.updateLocation(request.lat(), request.lng(), now);
-        riderRepository.save(rider);
+        // Update only the location columns, so a ping never overwrites the order count
+        // or collides with an offer being accepted at the same moment.
+        riderRepository.updateLocationOnly(riderId, request.lat(), request.lng(), now);
+        rider = riderRepository.findById(riderId)
+                .orElseThrow(() -> new ResourceNotFoundException("RIDER_NOT_FOUND", "Rider not found: " + riderId));
 
         boolean indexedInGeo = false;
         if (riderGeoStore.isPresent()) {
@@ -126,8 +129,21 @@ public class RiderService {
         if (riderGeoStore.isEmpty()) {
             return List.of();
         }
-        int searchLimit = Math.max(maxResults * 3, 25);
-        List<NearbyRider> geoCandidates = riderGeoStore.get().findNearestRiders(lat, lng, radiusKm, searchLimit);
+        // Widen the search when the closest riders are all busy or already tried.
+        for (int searchLimit = Math.max(maxResults * 3, 25); ; searchLimit *= 4) {
+            List<NearbyRider> geoCandidates = riderGeoStore.get().findNearestRiders(lat, lng, radiusKm, searchLimit);
+            List<NearbyRider> eligible = filterEligible(geoCandidates, maxResults, excludedRiderIds);
+            if (!eligible.isEmpty() || geoCandidates.size() < searchLimit || searchLimit >= 1600) {
+                return eligible;
+            }
+        }
+    }
+
+    private List<NearbyRider> filterEligible(
+            List<NearbyRider> geoCandidates,
+            int maxResults,
+            Set<UUID> excludedRiderIds
+    ) {
         if (geoCandidates.isEmpty()) {
             return List.of();
         }

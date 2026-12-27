@@ -52,6 +52,19 @@ public interface RiderRepository extends JpaRepository<Rider, UUID> {
             """)
     int decrementActiveOrderCount(@Param("riderId") UUID riderId, @Param("now") Instant now);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE Rider r
+               SET r.currentLat = :lat,
+                   r.currentLng = :lng,
+                   r.lastLocationAt = :now,
+                   r.updatedAt = :now,
+                   r.status = CASE WHEN r.activeOrderCount >= r.maxCapacity THEN com.tomato.live.rider.RiderStatus.BUSY ELSE com.tomato.live.rider.RiderStatus.ONLINE END
+             WHERE r.id = :riderId
+            """)
+    int updateLocationOnly(@Param("riderId") UUID riderId, @Param("lat") Double lat,
+                           @Param("lng") Double lng, @Param("now") Instant now);
+
     @Query("""
             SELECT r FROM Rider r
              WHERE r.status IN (com.tomato.live.rider.RiderStatus.ONLINE, com.tomato.live.rider.RiderStatus.BUSY)

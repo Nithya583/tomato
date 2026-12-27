@@ -80,6 +80,7 @@ public class TrackingService {
         return toEvent("SNAPSHOT", order, order.getAssignedRider(), null, Instant.now());
     }
 
+    @org.springframework.scheduling.annotation.Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onOrderStatusChanged(OrderStatusChangedEvent event) {
@@ -88,8 +89,7 @@ public class TrackingService {
             return;
         }
         EtaEstimate eta = etaCalculator.estimate(order, order.getAssignedRider());
-        order.setEtaSeconds(eta.etaSeconds());
-        orderRepository.save(order);
+        orderRepository.updateEtaSeconds(order.getId(), eta.etaSeconds());
 
         TrackingEvent payload = toEvent(
                 "STATUS_UPDATED",
@@ -101,6 +101,7 @@ public class TrackingService {
         broadcast(payload);
     }
 
+    @org.springframework.scheduling.annotation.Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onOrderAssigned(OrderAssignedEvent event) {
@@ -109,8 +110,7 @@ public class TrackingService {
             return;
         }
         EtaEstimate eta = etaCalculator.estimate(order, order.getAssignedRider());
-        order.setEtaSeconds(eta.etaSeconds());
-        orderRepository.save(order);
+        orderRepository.updateEtaSeconds(order.getId(), eta.etaSeconds());
 
         TrackingEvent payload = toEvent(
                 "RIDER_ASSIGNED",
@@ -122,6 +122,7 @@ public class TrackingService {
         broadcast(payload);
     }
 
+    @org.springframework.scheduling.annotation.Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onRiderLocationUpdated(RiderLocationUpdatedEvent event) {
@@ -131,8 +132,7 @@ public class TrackingService {
         );
         for (Order order : activeOrders) {
             EtaEstimate eta = etaCalculator.estimate(order, order.getAssignedRider());
-            order.setEtaSeconds(eta.etaSeconds());
-            orderRepository.save(order);
+            orderRepository.updateEtaSeconds(order.getId(), eta.etaSeconds());
 
             TrackingEvent payload = toEvent(
                     "LOCATION_UPDATED",

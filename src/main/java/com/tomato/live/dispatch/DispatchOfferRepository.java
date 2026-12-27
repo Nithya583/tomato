@@ -44,5 +44,14 @@ public interface DispatchOfferRepository extends JpaRepository<DispatchOffer, UU
     @Query("SELECT COALESCE(MAX(d.attemptNumber), 0) FROM DispatchOffer d WHERE d.order.id = :orderId")
     int findMaxAttemptNumber(@Param("orderId") UUID orderId);
 
+    /** Riders whose pending offers already fill every free slot. */
+    @Query("""
+            SELECT r.id FROM DispatchOffer d JOIN d.rider r
+             WHERE d.status = com.tomato.live.dispatch.OfferStatus.PENDING
+             GROUP BY r.id, r.maxCapacity, r.activeOrderCount
+            HAVING COUNT(d.id) >= r.maxCapacity - r.activeOrderCount
+            """)
+    List<UUID> findFullyBookedRiderIds();
+
     long countByOrderIdAndStatus(UUID orderId, OfferStatus status);
 }
