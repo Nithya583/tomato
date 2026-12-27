@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:tomato_live_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    database-platform: org.hibernate.dialect.H2Dialect
+
+  flyway:
+    # H2 unit tests let Hibernate generate schema; PostgreSQL integration tests use Flyway.
+    enabled: false
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+tomato:
+  jwt:
+    secret: test-secret-key-for-unit-tests-at-least-32-bytes-long
+    expiration-seconds: 3600
+  payment:
+    webhook-secret: whsec_aiopen_r2_test
+    tolerance-seconds: 300
+  dispatch:
+    worker-enabled: false
+    search-radius-km: 10.0
+    offer-ttl-seconds: 30
+  rider:
+    redis-enabled: false
+    offline-sweep-ms: 3600000
+  eval:
+    enabled: true

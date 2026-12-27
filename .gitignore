@@ -1,0 +1,29 @@
+# Build artifacts
+target/
+*.jar
+*.war
+
+# Environment files (never commit secrets)
+.env
+.env.local
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/

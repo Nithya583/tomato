@@ -1,0 +1,113 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: tomato-live
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/tomato_live}
+    username: ${DB_USERNAME:tomato}
+    password: ${DB_PASSWORD:tomato_dev_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 10000
+
+  jpa:
+    hibernate:
+      # Flyway owns schema changes; Hibernate only validates that entities match SQL tables.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+      repositories:
+        enabled: false
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /docs
+    operations-sorter: method
+    tags-sorter: alpha
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [%X{requestId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.tomato.live: INFO
+
+# Application-specific settings bound via @ConfigurationProperties
+tomato:
+  jwt:
+    secret: ${JWT_SECRET:change-this-to-a-long-random-secret-key-at-least-32-bytes}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+    tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
+
+  dispatch:
+    worker-enabled: ${DISPATCH_WORKER_ENABLED:true}
+    search-radius-km: ${DISPATCH_SEARCH_RADIUS_KM:10.0}
+    offer-ttl-seconds: ${DISPATCH_OFFER_TTL_SECONDS:30}
+    max-offer-rounds: ${DISPATCH_MAX_OFFER_ROUNDS:5}
+    poll-interval-ms: ${DISPATCH_POLL_INTERVAL_MS:250}
+    expiry-sweep-ms: ${DISPATCH_EXPIRY_SWEEP_MS:1000}
+    stream-key: dispatch:jobs
+    consumer-group: dispatch-workers
+    expiry-zset-key: dispatch:offer_expirations
+    db-reconcile-ms: ${DISPATCH_DB_RECONCILE_MS:5000}
+
+  rider:
+    geo-key: riders:geo
+    last-seen-zset-key: riders:last_seen
+    stale-after-seconds: ${RIDER_STALE_AFTER_SECONDS:60}
+    offline-sweep-ms: ${RIDER_OFFLINE_SWEEP_MS:5000}
+    default-avg-speed-kmph: ${RIDER_DEFAULT_AVG_SPEED_KMPH:25.0}
+
+  tracking:
+    channel-prefix: "tracking:events:"
+    sse-timeout-ms: 1800000
+
+  eval:
+    enabled: ${EVAL_ENABLED:false}
+
+  support:
+    api-url: ${AI_SUPPORT_API_URL:}
+    api-key: ${AI_SUPPORT_API_KEY:}
+    model: ${AI_SUPPORT_MODEL:}
+    restaurant-prep-delay-minutes: 20
+    dispatch-delay-minutes: 5
+    transit-delay-minutes: 45
