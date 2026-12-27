@@ -41,7 +41,7 @@ public class DatabaseStartupDiagnostics implements ApplicationListener<Applicati
         try {
             resolvedUrl = env.getProperty("spring.datasource.url");
         } catch (IllegalArgumentException ex) {
-            log.error("Datasource URL placeholder could not be resolved: {} (check DB_URL or DB_HOST/DB_PORT/DB_NAME env vars)",
+            log.error("Datasource URL placeholder could not be resolved: {} (DB_URL must be configured)",
                     ex.getMessage());
             return;
         }
@@ -63,7 +63,7 @@ public class DatabaseStartupDiagnostics implements ApplicationListener<Applicati
                 log.warn("NEON POOLER NOTE: DB_URL uses a -pooler endpoint without DB_DIRECT_URL. Consider setting DB_DIRECT_URL to the direct Neon endpoint for Flyway migrations.");
             }
             if ("localhost".equalsIgnoreCase(endpoint.host()) || "127.0.0.1".equals(endpoint.host())) {
-                log.error("PRODUCTION WARNING: datasource host resolved to {}! Verify DB_HOST or DB_URL is set and application.yml is committed on the deployed branch.",
+                log.error("PRODUCTION WARNING: datasource host resolved to {}! Verify DB_URL points to Neon PostgreSQL.",
                         endpoint.host());
             }
         }

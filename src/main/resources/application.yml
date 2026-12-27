@@ -6,9 +6,9 @@ spring:
     name: tomato-live
 
   datasource:
-    # Priority: DB_URL (e.g. Neon jdbc:postgresql://<host>:5432/<db>?sslmode=require or Docker Compose)
-    # Fallback: DB_HOST / DB_PORT / DB_NAME (never silently falls back to localhost in production).
-    url: ${DB_URL:jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}}
+    # Strictly requires DB_URL (e.g. Neon jdbc:postgresql://<host>:5432/<db>?sslmode=require or Docker Compose).
+    # Never silently falls back to localhost or legacy DB_HOST/DB_PORT/DB_NAME variables.
+    url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
