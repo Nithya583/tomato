@@ -47,12 +47,20 @@ public class DatabaseStartupDiagnostics implements ApplicationListener<Applicati
         }
 
         SafeEndpoint endpoint = parseSafeEndpoint(resolvedUrl);
-        log.info("Datasource target | scheme={} host={} port={} database={}",
-                endpoint.scheme(), endpoint.host(), endpoint.port(), endpoint.database());
+        log.info("Datasource target | scheme={} host={} port={} database={} sslEnabled={} neonHost={} pooledEndpoint={}",
+                endpoint.scheme(), endpoint.host(), endpoint.port(), endpoint.database(),
+                endpoint.sslEnabled(), endpoint.isNeonHost(), endpoint.isPooledEndpoint());
 
         if (!isTestProfile) {
             if ("postgresql".equals(endpoint.scheme()) && !endpoint.isJdbc()) {
-                log.error("INVALID DATASOURCE URL FORMAT: expected jdbc:postgresql://... (Render connectionString uses postgresql:// without jdbc: prefix). Use DB_HOST/DB_PORT/DB_NAME instead.");
+                log.error("INVALID DATASOURCE URL FORMAT: expected jdbc:postgresql://... (convert postgres:// or postgresql:// URI to JDBC format with ?sslmode=require for Neon).");
+            }
+            if (endpoint.isNeonHost() && !endpoint.sslEnabled()) {
+                log.error("NEON SSL WARNING: host {} appears to be Neon PostgreSQL, but sslmode=require/verify-ca/verify-full was not detected in DB_URL.",
+                        endpoint.host());
+            }
+            if (endpoint.isPooledEndpoint() && !isSet(env.getProperty("DB_DIRECT_URL"))) {
+                log.warn("NEON POOLER NOTE: DB_URL uses a -pooler endpoint without DB_DIRECT_URL. Consider setting DB_DIRECT_URL to the direct Neon endpoint for Flyway migrations.");
             }
             if ("localhost".equalsIgnoreCase(endpoint.host()) || "127.0.0.1".equals(endpoint.host())) {
                 log.error("PRODUCTION WARNING: datasource host resolved to {}! Verify DB_HOST or DB_URL is set and application.yml is committed on the deployed branch.",
@@ -62,18 +70,18 @@ public class DatabaseStartupDiagnostics implements ApplicationListener<Applicati
     }
 
     /**
-     * Parses ONLY scheme, host, port, and database name.
-     * Deliberately discards userinfo (username:password) and query parameters.
+     * Parses ONLY scheme, host, port, database name, and non-secret boolean hints.
+     * Deliberately discards userinfo (username:password) and raw query parameter values.
      */
     public static SafeEndpoint parseSafeEndpoint(String url) {
         if (url == null || url.isBlank()) {
-            return new SafeEndpoint("unset", "unset", "unset", "unset", false);
+            return new SafeEndpoint("unset", "unset", "unset", "unset", false, false, false, false);
         }
         boolean isJdbc = url.startsWith("jdbc:");
         String stripped = isJdbc ? url.substring("jdbc:".length()) : url;
 
         if (stripped.startsWith("h2:")) {
-            return new SafeEndpoint("h2", "in-memory", "n/a", "h2-test", isJdbc);
+            return new SafeEndpoint("h2", "in-memory", "n/a", "h2-test", isJdbc, false, false, false);
         }
 
         try {
@@ -83,9 +91,16 @@ public class DatabaseStartupDiagnostics implements ApplicationListener<Applicati
             String port = uri.getPort() > 0 ? Integer.toString(uri.getPort()) : "default";
             String path = uri.getPath();
             String database = (path != null && path.length() > 1) ? path.substring(1) : "unknown";
-            return new SafeEndpoint(scheme, host, port, database, isJdbc);
+            String query = uri.getQuery() != null ? uri.getQuery().toLowerCase() : "";
+            boolean sslEnabled = query.contains("sslmode=require")
+                    || query.contains("sslmode=verify-ca")
+                    || query.contains("sslmode=verify-full")
+                    || query.contains("ssl=true");
+            boolean isNeonHost = host.toLowerCase().endsWith(".neon.tech");
+            boolean isPooledEndpoint = isNeonHost && host.toLowerCase().contains("-pooler.");
+            return new SafeEndpoint(scheme, host, port, database, isJdbc, sslEnabled, isNeonHost, isPooledEndpoint);
         } catch (IllegalArgumentException ex) {
-            return new SafeEndpoint("unparseable", "unparseable", "unparseable", "unparseable", isJdbc);
+            return new SafeEndpoint("unparseable", "unparseable", "unparseable", "unparseable", isJdbc, false, false, false);
         }
     }
 
@@ -93,6 +108,15 @@ public class DatabaseStartupDiagnostics implements ApplicationListener<Applicati
         return value != null && !value.isBlank();
     }
 
-    public record SafeEndpoint(String scheme, String host, String port, String database, boolean isJdbc) {
+    public record SafeEndpoint(
+            String scheme,
+            String host,
+            String port,
+            String database,
+            boolean isJdbc,
+            boolean sslEnabled,
+            boolean isNeonHost,
+            boolean isPooledEndpoint
+    ) {
     }
 }

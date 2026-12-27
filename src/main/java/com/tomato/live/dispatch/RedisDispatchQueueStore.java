@@ -10,8 +10,11 @@ import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.connection.stream.StreamReadOptions;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -60,15 +63,41 @@ public class RedisDispatchQueueStore implements DispatchQueueStore {
 
     @Override
     public void ensureConsumerGroup() {
+        byte[] keyBytes = streamKey.getBytes(StandardCharsets.UTF_8);
         try {
-            redisTemplate.opsForStream().createGroup(streamKey, ReadOffset.from("0-0"), consumerGroup);
-            log.info("Created Redis Stream consumer group '{}' on stream '{}'", consumerGroup, streamKey);
+            // IMPORTANT: StreamOperations.createGroup(...) passes mkstream=false in Spring Data Redis 3.2.5,
+            // which fails with NOGROUP/key-missing on a fresh Redis instance where dispatch:jobs doesn't exist yet.
+            // Call streamCommands().xGroupCreate(..., mkstream=true) directly so the stream is created atomically.
+            redisTemplate.execute((RedisCallback<String>) connection ->
+                    connection.streamCommands().xGroupCreate(keyBytes, consumerGroup, ReadOffset.from("0-0"), true));
+            log.info("Initialized Redis Stream '{}' with consumer group '{}' (mkstream=true)", streamKey, consumerGroup);
         } catch (RedisSystemException ex) {
-            if (ex.getMessage() != null && ex.getMessage().contains("BUSYGROUP")) {
-                return; // Group already exists — idempotent startup.
+            if (isBusyGroupError(ex)) {
+                log.info("Redis Stream consumer group '{}' already exists on stream '{}'", consumerGroup, streamKey);
+                return;
             }
             throw ex;
         }
+    }
+
+    public static boolean isBusyGroupError(Throwable ex) {
+        Throwable current = ex;
+        while (current != null) {
+            String msg = current.getMessage();
+            if (msg != null && msg.contains("BUSYGROUP")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    public static String rootCauseMessage(Throwable ex) {
+        Throwable root = ex;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return root.getMessage() != null ? root.getMessage() : root.getClass().getSimpleName();
     }
 
     @Override

@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,10 +23,15 @@ public class DispatchWorker {
 
     private static final Logger log = LoggerFactory.getLogger(DispatchWorker.class);
 
+    private static final long INITIAL_RETRY_BACKOFF_MS = 5_000L;
+    private static final long MAX_RETRY_BACKOFF_MS = 30_000L;
+
     private final DispatchQueueStore queueStore;
     private final DispatchService dispatchService;
     private final String consumerName = "worker-" + UUID.randomUUID().toString().substring(0, 8);
     private volatile boolean groupInitialized = false;
+    private volatile long retryBackoffMs = INITIAL_RETRY_BACKOFF_MS;
+    private volatile long nextInitAttemptEpochMs = 0L;
 
     public DispatchWorker(DispatchQueueStore queueStore, DispatchService dispatchService) {
         this.queueStore = queueStore;
@@ -80,12 +86,22 @@ public class DispatchWorker {
         if (groupInitialized) {
             return true;
         }
+        long nowMs = Instant.now().toEpochMilli();
+        if (nowMs < nextInitAttemptEpochMs) {
+            return false;
+        }
         try {
             queueStore.ensureConsumerGroup();
             groupInitialized = true;
+            retryBackoffMs = INITIAL_RETRY_BACKOFF_MS;
+            nextInitAttemptEpochMs = 0L;
             return true;
         } catch (Exception ex) {
-            log.warn("Redis Stream consumer group not ready yet: {}", ex.getMessage());
+            String cause = RedisDispatchQueueStore.rootCauseMessage(ex);
+            log.warn("Redis Stream consumer group not ready yet (cause='{}', next retry in {}s)",
+                    cause, retryBackoffMs / 1000);
+            nextInitAttemptEpochMs = nowMs + retryBackoffMs;
+            retryBackoffMs = Math.min(retryBackoffMs * 2, MAX_RETRY_BACKOFF_MS);
             return false;
         }
     }

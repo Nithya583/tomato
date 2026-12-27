@@ -8,26 +8,17 @@ services:
     envVars:
       - key: SERVER_PORT
         value: 8080
-      - key: DB_HOST
-        fromDatabase:
-          name: tomato-live-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: tomato-live-db
-          property: port
-      - key: DB_NAME
-        fromDatabase:
-          name: tomato-live-db
-          property: database
+      # Neon Serverless PostgreSQL credentials — set securely in the Render Dashboard (sync: false keeps them secret).
+      # DB_URL example format: jdbc:postgresql://<neon-endpoint>.<region>.aws.neon.tech:5432/<db>?sslmode=require
+      - key: DB_URL
+        sync: false
       - key: DB_USERNAME
-        fromDatabase:
-          name: tomato-live-db
-          property: user
+        sync: false
       - key: DB_PASSWORD
-        fromDatabase:
-          name: tomato-live-db
-          property: password
+        sync: false
+      # Optional: set only if DB_URL uses a Neon -pooler endpoint (recommended for Flyway advisory locks).
+      - key: DB_DIRECT_URL
+        sync: false
       - key: REDIS_HOST
         fromService:
           type: redis

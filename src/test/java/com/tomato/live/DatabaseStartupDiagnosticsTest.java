@@ -41,4 +41,23 @@ class DatabaseStartupDiagnosticsTest {
         assertThat(DatabaseStartupDiagnostics.parseSafeEndpoint(null).host())
                 .isEqualTo("unset");
     }
+
+    @Test
+    void detectsNeonSslAndPoolerHintsWithoutLeakingQueryOrSecrets() {
+        String neonPooled = "jdbc:postgresql://ep-cool-rain-123456-pooler.ap-southeast-1.aws.neon.tech:5432/neondb?sslmode=require&channel_binding=require";
+        SafeEndpoint ep = DatabaseStartupDiagnostics.parseSafeEndpoint(neonPooled);
+
+        assertThat(ep.isJdbc()).isTrue();
+        assertThat(ep.isNeonHost()).isTrue();
+        assertThat(ep.sslEnabled()).isTrue();
+        assertThat(ep.isPooledEndpoint()).isTrue();
+        assertThat(ep.database()).isEqualTo("neondb");
+        assertThat(ep.toString()).doesNotContain("channel_binding");
+
+        String neonNoSsl = "jdbc:postgresql://ep-cool-rain-123456.ap-southeast-1.aws.neon.tech:5432/neondb";
+        SafeEndpoint epNoSsl = DatabaseStartupDiagnostics.parseSafeEndpoint(neonNoSsl);
+        assertThat(epNoSsl.isNeonHost()).isTrue();
+        assertThat(epNoSsl.sslEnabled()).isFalse();
+        assertThat(epNoSsl.isPooledEndpoint()).isFalse();
+    }
 }
