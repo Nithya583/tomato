@@ -37,7 +37,11 @@ spring:
   flyway:
     enabled: true
     # Optional direct (non-pooled) URL for Flyway advisory locks when DB_URL points to a Neon -pooler endpoint.
+    # Setting spring.flyway.url causes Spring Boot to create a dedicated Flyway DataSource,
+    # so user and password MUST be set explicitly (otherwise Neon rejects SCRAM auth with no password).
     url: ${DB_DIRECT_URL:${spring.datasource.url}}
+    user: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     locations: classpath:db/migration
     baseline-on-migrate: true
     connect-retries: ${FLYWAY_CONNECT_RETRIES:3}
